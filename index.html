@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Sae Food AI | Mood-Based Food Finder</title>
+
+<!-- Leaflet CSS & Routing -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+
+<!-- Google Fonts + Font Awesome (for icons) -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,600;14..32,700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    background: #0a0f1c;  /* deep dark blue base */
+    font-family: 'Inter', sans-serif;
+    color: #eef2ff;
+    padding: 0 0 40px 0;
+  }
+
+  .container {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 20px 18px 40px 18px;
+  }
+
+  /* header section */
+  .glass-header {
+    text-align: center;
+    margin-bottom: 28px;
+    padding: 20px 0 12px;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+  }
+
+  .glass-header h1 {
+    font-size: 2.2rem;
+    background: linear-gradient(135deg, #38bdf8, #7aa2f7);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    letter-spacing: -0.3px;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .glass-header h1 i {
+    background: none;
+    -webkit-background-clip: unset;
+    background-clip: unset;
+    color: #38bdf8;
+    font-size: 2rem;
+  }
+
+  .tagline {
+    color: #94a3b8;
+    font-size: 0.9rem;
+    margin-top: 8px;
+    font-weight: 400;
+  }
+
+  /* mood card (glassmorphism) */
+  .mood-card {
+    background: rgba(18, 25, 45, 0.75);
+    backdrop-filter: blur(10px);
+    border-radius: 2rem;
+    padding: 24px 20px;
+    margin-bottom: 28px;
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    box-shadow: 0 20px 35px -12px rgba(0,0,0,0.4);
+    transition: all 0.2s ease;
+  }
+
+  .mood-title {
+    font-size: 1.3rem;
+    font-weight: 600;
+    text-align: center;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: #e2e8ff;
+  }
+
+  .mood-title i {
+    color: #38bdf8;
+    font-size: 1.4rem;
+  }
+
+  .mood-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 14px;
+  }
+
+  .mood-btn {
+    background: rgba(12, 20, 35, 0.8);
+    border: 1px solid #1e2a4a;
+    padding: 14px 6px;
+    border-radius: 2rem;
+    font-weight: 600;
+    font-size: 1rem;
+    color: #cbd5e6;
+    cursor: pointer;
+    transition: all 0.25s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: 'Inter', sans-serif;
+  }
+
+  .mood-btn i {
+    font-size: 1.2rem;
+    color: #60a5fa;
+  }
+
+  .mood-btn:hover {
+    background: #0f2b4f;
+    border-color: #38bdf8;
+    color: white;
+    transform: translateY(-3px);
+  }
+
+  .mood-btn:active {
+    transform: scale(0.97);
+  }
+
+  /* loading animation */
+  .loading-wrapper {
+    display: flex;
+    justify-content: center;
+    margin-top: 20px;
+  }
+
+  .loading {
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(8px);
+    border-radius: 60px;
+    padding: 12px 24px;
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 0.95rem;
+    color: #b9e2ff;
+    border: 1px solid #2d4a7c;
+  }
+
+  .loading i {
+    font-size: 1.3rem;
+    animation: spin 1s linear infinite;
+  }
+
+  @keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  /* result section */
+  .result-section {
+    animation: fadeUp 0.4s ease-out;
+  }
+
+  @keyframes fadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .result-header {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    border-left: 4px solid #38bdf8;
+    padding-left: 16px;
+  }
+
+  .result-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    background: linear-gradient(120deg, #f0f9ff, #b8d8fc);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* food cards modern */
+  .food-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .food-card {
+    background: #0e1424;
+    border-radius: 1.75rem;
+    overflow: hidden;
+    transition: all 0.3s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+    border: 1px solid #1f2a44;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+  }
+
+  .food-card:hover {
+    transform: translateY(-4px);
+    border-color: #2e4a7c;
+    box-shadow: 0 20px 30px -12px rgba(0, 100, 200, 0.2);
+  }
+
+  .food-image {
+    width: 100%;
+    height: 210px;
+    object-fit: cover;
+    display: block;
+    background: #0a0f1a;
+  }
+
+  .food-content {
+    padding: 1.2rem 1.2rem 1.5rem;
+  }
+
+  .food-content h3 {
+    font-size: 1.45rem;
+    font-weight: 700;
+    color: #7ab7ef;
+    margin-bottom: 8px;
+    letter-spacing: -0.2px;
+  }
+
+  .desc {
+    color: #b9c7df;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    margin-bottom: 12px;
+  }
+
+  .info-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 12px 0 10px;
+    font-size: 0.8rem;
+    color: #9aaec9;
+  }
+
+  .info-row i {
+    width: 20px;
+    color: #3b82f6;
+  }
+
+  .price {
+    background: #07111e;
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 30px;
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: #facc15;
+    margin: 8px 0 12px;
+    border: 0.5px solid #2e3a5e;
+  }
+
+  .btn-maps {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #1e2f4b;
+    padding: 10px 18px;
+    border-radius: 40px;
+    color: white;
+    text-decoration: none;
+    font-size: 0.8rem;
+    font-weight: 500;
+    transition: 0.2s;
+    margin-top: 6px;
+    margin-bottom: 16px;
+  }
+
+  .btn-maps i {
+    font-size: 0.9rem;
+  }
+
+  .btn-maps:hover {
+    background: #2a4570;
+    gap: 10px;
+  }
+
+  .map-container {
+    height: 200px;
+    border-radius: 20px;
+    overflow: hidden;
+    margin-top: 12px;
+    border: 1px solid #283453;
+    background: #010101;
+  }
+
+  /* responsive refinements */
+  @media (max-width: 500px) {
+    .container {
+      padding: 15px 16px 30px;
+    }
+    .glass-header h1 {
+      font-size: 1.7rem;
+    }
+    .mood-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+    .result-title {
+      font-size: 1.2rem;
+    }
+    .food-content h3 {
+      font-size: 1.25rem;
+    }
+    .btn-maps {
+      padding: 8px 14px;
+    }
+  }
+
+  @media (max-width: 380px) {
+    .mood-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* leaflet routing fix for dark style (optional) */
+  .leaflet-container {
+    background: #111827;
+  }
+  .leaflet-popup-content-wrapper {
+    background: #0f172f;
+    color: #eef2ff;
+    border-radius: 12px;
+  }
+  .leaflet-popup-tip {
+    background: #0f172f;
+  }
+  .leaflet-control-attribution {
+    background: rgba(0,0,0,0.5);
+    color: #aaa;
+  }
+  hr {
+    border-color: #1f2a4e;
+    margin: 6px 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="glass-header">
+    <h1>
+      <i class="fas fa-robot"></i> 
+      Sae Food AI
+    </h1>
+    <div class="tagline">
+      <i class="fas fa-brain"></i> rekomendasi cerdas sesuai moodmu
+    </div>
+  </div>
+
+  <div class="mood-card">
+    <div class="mood-title">
+      <i class="fas fa-heartbeat"></i> 
+      Bagaimana perasaanmu hari ini?
+    </div>
+    <div class="mood-grid">
+      <button class="mood-btn" onclick="getRecommendation('Sedih')"><i class="far fa-frown"></i> Sedih</button>
+      <button class="mood-btn" onclick="getRecommendation('Bahagia')"><i class="far fa-smile-wink"></i> Bahagia</button>
+      <button class="mood-btn" onclick="getRecommendation('Nostalgia')"><i class="fas fa-history"></i> Nostalgia</button>
+      <button class="mood-btn" onclick="getRecommendation('Biasa')"><i class="far fa-meh"></i> Biasa Saja</button>
+      <button class="mood-btn" onclick="getRecommendation('Prasmanan')"><i class="fas fa-utensils"></i> Lapar Banget</button>
+    </div>
+    <div id="loadingArea" style="min-height: 60px;"></div>
+  </div>
+
+  <div id="resultSection" class="result-section" style="display: none;">
+    <div class="result-header">
+      <span class="result-title" id="resultTitle"></span>
+      <i class="fas fa-magic" style="color: #38bdf8;"></i>
+    </div>
+    <div id="foodGrid" class="food-grid"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+
+<script>
+  // ---------- GOOGLE SHEET CONFIG ----------
+  const SHEET_ID = "1bV4d9W1Wv5FibcVIY8-3tqHSqCXr71R1-v-ojkcnpXA";
+  const SHEET_NAME = "Sheet1";
+  const SHEET_URL = `https://opensheet.elk.sh/${SHEET_ID}/${SHEET_NAME}`;
+
+  let activeMaps = {}; // store map instances to avoid conflicts
+
+  // Helper: show/hide loading with modern style
+  function showLoading(show) {
+    const loadingDiv = document.getElementById("loadingArea");
+    if (show) {
+      loadingDiv.innerHTML = `
+        <div class="loading-wrapper">
+          <div class="loading">
+            <i class="fas fa-spinner"></i>
+            <span>Menyusun rekomendasi kuliner terbaik...</span>
+          </div>
+        </div>
+      `;
+    } else {
+      loadingDiv.innerHTML = "";
+    }
+  }
+
+  // render foods
+  function renderFoods(foods, mood) {
+    const resultSection = document.getElementById("resultSection");
+    const foodGrid = document.getElementById("foodGrid");
+
+    resultSection.style.display = "block";
+
+    let title = "";
+    if (mood === "Prasmanan") {
+      title = "🍛 PRASMANAN SPESIAL · Untuk Perut Lapar Berat!";
+    } else {
+      title = `🍽️ Rekomendasi saat kamu merasa ${mood}`;
+    }
+    document.getElementById("resultTitle").innerHTML = `<i class="fas fa-compass"></i> ${title}`;
+
+    foodGrid.innerHTML = "";
+
+    if (!foods.length) {
+      foodGrid.innerHTML = `<div style="background:#101826; border-radius:2rem; padding:2rem; text-align:center;"><i class="fas fa-exclamation-triangle"></i> Tidak ada makanan yang cocok, coba lagi nanti.</div>`;
+      return;
+    }
+
+    foods.forEach((food, idx) => {
+      const uniqueMapId = `dynamicMap_${Date.now()}_${idx}`;
+      const card = document.createElement("div");
+      card.className = "food-card";
+
+      // fallback image if empty
+      let imgUrl = food["Link Gambar"] || "";
+      if (!imgUrl.startsWith("http")) imgUrl = "https://placehold.co/600x400/1f2a44/38bdf8?text=Sae+Food";
+
+      const name = food["Nama Makanan"] || "Hidangan Spesial";
+      const desc = food["Deskripsi Makanan"] || "Rasa autentik & menggugah selera, cocok banget dengan mood kamu.";
+      const address = food["Alamat"] || "Lokasi tersembunyi yang cozy";
+      const category = food["Kategori"] || "Kuliner Nusantara";
+      const price = food["Harga"] || "Mulai Rp25.000 - Rp75.000";
+      const mapsLink = food["Lokasi Link Maps"] || "#";
+      let lat = parseFloat(food["latitude"]);
+      let lng = parseFloat(food["longitude"]);
+
+      // sanitize lat/lng
+      if (isNaN(lat) || isNaN(lng)) {
+        lat = -6.2088;  // default Jakarta area
+        lng = 106.8456;
+      }
+
+      card.innerHTML = `
+        <img class="food-image" src="${imgUrl}" alt="${name}" loading="lazy" onerror="this.src='https://placehold.co/600x400/1f2a44/38bdf8?text=Yummy'">
+        <div class="food-content">
+          <h3><i class="fas fa-utensil-spoon"></i> ${escapeHtml(name)}</h3>
+          <p class="desc">${escapeHtml(desc.substring(0, 110))}${desc.length > 110 ? '...' : ''}</p>
+          <div class="info-row">
+            <span><i class="fas fa-location-dot"></i> ${escapeHtml(address.substring(0, 60))}</span>
+            <span><i class="fas fa-tag"></i> ${escapeHtml(category)}</span>
+          </div>
+          <div class="price"><i class="fas fa-coins"></i> ${escapeHtml(price)}</div>
+          <a href="${mapsLink}" target="_blank" class="btn-maps" rel="noopener noreferrer">
+            <i class="fab fa-google"></i> Buka Google Maps
+          </a>
+          <div class="map-container" id="${uniqueMapId}"></div>
+        </div>
+      `;
+
+      foodGrid.appendChild(card);
+
+      // init map after dom insertion
+      setTimeout(() => {
+        initMapWithRouting(uniqueMapId, lat, lng, name);
+      }, 150);
+    });
+  }
+
+  // Map + routing with user location (safe)
+  function initMapWithRouting(elementId, lat, lng, placeName) {
+    const mapDiv = document.getElementById(elementId);
+    if (!mapDiv) return;
+
+    // Clean previous map if exists
+    if (activeMaps[elementId]) {
+      activeMaps[elementId].remove();
+      delete activeMaps[elementId];
+    }
+
+    const map = L.map(elementId).setView([lat, lng], 14);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CartoDB',
+      subdomains: 'abcd',
+      maxZoom: 19,
+    }).addTo(map);
+
+    const marker = L.marker([lat, lng]).addTo(map)
+      .bindPopup(`<b>${escapeHtml(placeName)}</b><br>📍 Lokasi favorit`)
+      .openPopup();
+
+    activeMaps[elementId] = map;
+
+    // Geolocation + Routing (only if geolocation allowed)
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const userLatLng = L.latLng(position.coords.latitude, position.coords.longitude);
+          const destLatLng = L.latLng(lat, lng);
+
+          // clear existing routing control if any (to avoid duplicates)
+          if (map.routingControl) {
+            map.removeControl(map.routingControl);
+          }
+          const routingControl = L.Routing.control({
+            waypoints: [userLatLng, destLatLng],
+            routeWhileDragging: false,
+            addWaypoints: false,
+            draggableWaypoints: false,
+            fitSelectedRoutes: true,
+            showAlternatives: false,
+            lineOptions: {
+              styles: [{ color: '#38bdf8', weight: 4, opacity: 0.8 }]
+            },
+            createMarker: function() { return null; } // avoid extra markers
+          }).addTo(map);
+          
+          map.routingControl = routingControl;
+        },
+        (error) => {
+          console.warn("Geolocation error:", error.message);
+          // silently fallback, no routing, just marker
+        },
+        { enableHighAccuracy: false, timeout: 8000 }
+      );
+    }
+  }
+
+  // fetch data from sheet + recommendation logic
+  async function getRecommendation(mood) {
+    // Hide previous result & show loading
+    document.getElementById("resultSection").style.display = "none";
+    showLoading(true);
+
+    try {
+      const response = await fetch(SHEET_URL);
+      if (!response.ok) throw new Error("Gagal mengakses data");
+      const rows = await response.json();
+
+      if (!rows || rows.length === 0) {
+        throw new Error("Sheet kosong");
+      }
+
+      let filtered = [];
+
+      if (mood === "Prasmanan") {
+        // Filter yang kategorinya mengandung 'prasmanan' atau 'buffet' (case insensitive)
+        filtered = rows.filter(row => {
+          const cat = row["Kategori"] || "";
+          return cat.toLowerCase().includes("prasmanan") || cat.toLowerCase().includes("buffet");
+        });
+        // fallback : jika kosong ambil 3 random item saja
+        if (filtered.length === 0) {
+          filtered = [...rows];
+        }
+      } else {
+        // mood biasa / sedih / bahagia / nostalgia / biasa => rekomendasi acak (tapi relevan)
+        filtered = [...rows];
+      }
+
+      // shuffle array Fisher-Yates style
+      for (let i = filtered.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [filtered[i], filtered[j]] = [filtered[j], filtered[i]];
+      }
+
+      // ambil 3 rekomendasi berbeda
+      const topRecommendations = filtered.slice(0, 3);
+
+      if (topRecommendations.length === 0) {
+        renderFoods([], mood);
+      } else {
+        renderFoods(topRecommendations, mood);
+      }
+
+    } catch (err) {
+      console.error(err);
+      showLoading(false);
+      document.getElementById("resultSection").style.display = "block";
+      document.getElementById("foodGrid").innerHTML = `
+        <div style="background:#101826; border-radius:2rem; padding:1.8rem; text-align:center; border:1px solid #d97706;">
+          <i class="fas fa-cloud-arrow-up" style="font-size: 2rem; color:#f97316;"></i>
+          <p style="margin-top: 12px;">⚠️ Gagal terhubung ke database. Periksa koneksi atau coba lagi nanti.</p>
+          <button onclick="location.reload()" style="margin-top:16px; background:#2563eb; border:none; padding:8px 24px; border-radius:40px; color:white;">Muat ulang</button>
+        </div>
+      `;
+    } finally {
+      showLoading(false);
+    }
+  }
+
+  // simple escaping to prevent XSS
+  function escapeHtml(str) {
+    if (!str) return "";
+    return str.replace(/[&<>]/g, function(m) {
+      if (m === '&') return '&amp;';
+      if (m === '<') return '&lt;';
+      if (m === '>') return '&gt;';
+      return m;
+    }).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, function(c) {
+      return c;
+    });
+  }
+
+  // optional: preload or background message
+  window.addEventListener("load", () => {
+    // subtle background: first load not needed
+    console.log("Sae Food AI siap menemani mood kamu");
+  });
+</script>
+</body>
+</html>
